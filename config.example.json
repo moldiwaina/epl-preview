@@ -1,0 +1,5 @@
+{
+  "discord_webhook_url": "https://discord.com/api/webhooks/xxxx/yyyy",
+  "notify_minutes_before": 45,
+  "teams": []
+}

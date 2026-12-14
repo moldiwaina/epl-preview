@@ -1,0 +1,8 @@
+# Webhook URL が入っているので絶対に公開しない
+config.json
+*.log
+bin/
+dry-run/
+cache/
+__pycache__/
+.DS_Store
