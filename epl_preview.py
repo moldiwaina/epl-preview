@@ -986,6 +986,10 @@ def main() -> int:
                     (DRY_RUN_DIR / name).write_bytes(blob)
                     print(f"画像: {DRY_RUN_DIR / name}")
             continue
+        if args.test and files:  # テスト送信の画像は確認用に残す（GitHub Actions では成果物として保存）
+            DRY_RUN_DIR.mkdir(exist_ok=True)
+            for name, blob in files:
+                (DRY_RUN_DIR / name).write_bytes(blob)
         try:
             post_discord(webhook, payload, files)
         except (urllib.error.URLError, RuntimeError, TimeoutError) as e:

@@ -59,6 +59,15 @@ jobs:
             python3 epl_preview.py
           fi
 
+      - name: テスト送信の画像を保存（確認用）
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: images
+          path: dry-run/
+          if-no-files-found: ignore
+          retention-days: 3
+
       - name: 通知済みの記録を保存
         if: steps.due.outputs.due == 'yes'
         run: |
