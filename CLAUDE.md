@@ -1,7 +1,9 @@
 # EPL マッチプレビュー Discord 通知
 
 プレミアリーグの試合のキックオフ45分前に、Discord Webhook でマッチプレビューを送る個人用ツール。
-macOS (Apple Silicon) 上で launchd により5分おきに `epl_preview.py` を実行する。
+送信は GitHub Actions（公開リポジトリ moldiwaina/epl-preview、`.github/workflows/notify.yml`、5分おき）。
+Mac（Apple Silicon）は launchd で30分おきに `epl_preview.py --pretranslate` を実行し、見どころ記事を端末内 AI で前もって訳して
+`translations/{fixture id}.json` に保存・git push するだけ（Mac は送信しない＝二重送信防止）。
 
 ## 構成
 - `epl_preview.py` — 本体。Python 標準ライブラリのみ（pip 依存なし、Python 3.9+）
@@ -16,10 +18,15 @@ macOS (Apple Silicon) 上で launchd により5分おきに `epl_preview.py` を
   （端末内 AI の文脈は約4,000トークンと小さいため）。空白とハイフンは同一視して照合
 - `cache/badges/` — クラブエンブレム SVG のキャッシュ（resources.premierleague.com、FPL team の `code`）
 - `dry-run/` — --dry-run で作ったカード画像の保存先
-- `config.json` — Webhook URL、通知タイミング（分）、対象チーム略称（空なら全試合）
-- `install.sh` / `uninstall.sh` — launchd（~/Library/LaunchAgents/com.local.epl-preview.plist）の登録と解除
-- `notified.json` — 通知済みの fixture id（二重送信防止）。実行時に作られる
-- `epl_preview.log` — 実行ログ
+- `config.json` — Mac 用。Webhook URL、通知タイミング（分）、対象チーム略称（空なら全試合）。.gitignore 済み（公開しない）。
+  クラウドは環境変数 DISCORD_WEBHOOK_URL / GEMINI_API_KEY（GitHub Secrets）を使う。見本は `config.example.json`
+- `translations/` — Mac が訳した見どころ記事。{"match","kickoff","items":{英文:{"ja","engine"}}}。終わった試合の分は消す
+- `.github/workflows/notify.yml` — `--due` で送る試合があるか調べ、あれば日本語フォント（fonts-noto-cjk）を入れて送信、
+  notified.json を commit。手動実行（test / gemini）ではテスト送信し、画像を成果物 images に3日残す
+- `install.sh` / `uninstall.sh` — launchd（~/Library/LaunchAgents/com.local.epl-preview.plist）の登録と解除。
+  今は `--pretranslate` を30分おき。PATH に /opt/homebrew/bin を入れて gh の認証で git push できるようにしている
+- `notified.json` — 通知済みの fixture id（二重送信防止）。GitHub Actions が更新して commit する
+- `epl_preview.log` — Mac の実行ログ（クラウドの記録は Actions のログ）
 
 ## データ元
 Fantasy Premier League 公式 API（無料、キー不要）
@@ -36,12 +43,16 @@ PL 公式サイトの内部 API（非公開・キー不要、仕様が変わる�
   （FPL 略称）で試合ブロックを抜き出す。埋め込みカードの data-match-reference は ID 違い・欠落があるので予備扱い
 
 ## 決めたこと
+- 外出中も通知を見たいので、送信はクラウド（GitHub Actions、公開リポジトリで無料枠の時間制限なし）にした（2026-12-14）。
+  見どころの訳は 1) Mac の事前翻訳 → 2) Gemini API 無料枠（generateContent、モデルは GEMINI_MODELS の順に試す。
+  記事1本を JSON 配列で1リクエスト）→ 3) 英語のみ。画像の注記は使ったエンジン名を出す。
+  Gemini は外部 API だが、Mac の訳がないときの予備としてユーザーが選んだ
 - 無料・登録不要を優先した（football-data.org の無料枠にはラインナップがなく、API-Football の無料枠は今季データが取れない可能性がある）。
   スタメンは PL 公式サイトの内部 API から取る
 - 通知は45分前の1回だけ。スタメン発表（約60分前）の後に送るためで、発表が遅れたら「まだ発表されていません」のまま送る。スタメン発表時の追加通知は不要と決めた
 - 累積警告は PL の規定（19試合目までに5枚、32試合目までに10枚、最終節までに15枚で出場停止）であと1枚の選手を出す
 - 通知の文言は日本語、時刻は日本時間（Asia/Tokyo）で表示する
-- Mac がスリープ中は動かない。キックオフ後には送らない
+- キックオフ後には送らない。GitHub の定期実行は数分〜15分遅れることがある
 - チームニュースは英語原文の下に日本語訳を付ける（英語学習用に原文は残す）。
   訳は FPL の定型文をパターン変換（translate_news、外部翻訳 API なし）。訳せない部分は英語のまま
 - 移籍・ローン放出の選手（status "u"）はチームニュースに載せない
@@ -60,4 +71,7 @@ PL 公式サイトの内部 API（非公開・キー不要、仕様が変わる�
 ## 動作確認
 - `python3 epl_preview.py --dry-run` で送信せずに内容を表示する
 - `python3 epl_preview.py --test` で次の試合を今すぐ送信する（notified.json は更新しない）
+- `python3 epl_preview.py --pretranslate` で事前翻訳を今すぐ実行（変更があれば git push）
+- `gh workflow run notify.yml --repo moldiwaina/epl-preview -f test=true [-f gemini=true]` でクラウドからテスト送信
 - 2026-12-05 に実際の FPL API で --dry-run / --test / 通常実行を確認済み（Discord 送信成功）
+- 2026-12-14 にクラウドから Mac の訳・Gemini の訳それぞれでテスト送信成功、Mac の事前翻訳と git push も確認

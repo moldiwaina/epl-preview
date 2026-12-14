@@ -1,7 +1,23 @@
 # EPL マッチプレビュー Discord 通知
 
 プレミアリーグの各試合のキックオフ45分前に、Discord へプレビューを送ります。
-Mac 上で5分おきに自動実行されます。Claude は使いません。
+送信は GitHub Actions（クラウド、無料）が5分おきに行うので、Mac が閉じていても外出中でも届きます。
+Mac は起きているときに、見どころ記事を前もって日本語に訳して GitHub に置いておく役です。Claude は使いません。
+
+## 仕組み
+
+| 担当 | やること |
+|---|---|
+| GitHub Actions（`.github/workflows/notify.yml`） | 5分おきに起動。キックオフ45分前を過ぎた試合があれば、データ取得・画像作成・Discord 送信まで全部行う |
+| Mac（launchd、30分おき） | これから4日以内の試合の見どころ記事を端末内 AI で訳し、`translations/` に保存して GitHub に送る |
+
+見どころ記事の日本語訳は、次の順で使います。
+1. Mac が前もって訳したもの（`translations/{試合ID}.json`）
+2. なければ Google Gemini API の無料枠で訳す
+3. それも使えなければ英語だけで送る
+
+設定は GitHub の Secrets に入っています（`DISCORD_WEBHOOK_URL`、`GEMINI_API_KEY`）。
+リポジトリ: https://github.com/moldiwaina/epl-preview （公開。Webhook URL と API キーは Secrets なので見えません）
 
 ## 通知される内容
 
@@ -20,27 +36,32 @@ Mac 上で5分おきに自動実行されます。Claude は使いません。
 成績・直近5試合・スタメン・得点上位・累積警告は、ホームとアウェイを横に並べた画像にして添付します
 （スマホでも横並びで見られます）。画像作成に Google Chrome を使います（Chrome がなければ文字だけで送ります）。
 
-## セットアップ
+## セットアップ（済み）
 
-1. このフォルダを好きな場所に置く（例: `~/develop/epl-preview`）
-2. Discord で Webhook URL を作る
-   チャンネルの設定 → 連携サービス → ウェブフック → 新しいウェブフック → URLをコピー
-3. `config.json` を開いて設定する
-   - `discord_webhook_url`: コピーした URL
-   - `notify_minutes_before`: 何分前に通知するか（初期値 45。スタメン発表〔約60分前〕の後に送るため）
-   - `teams`: 特定チームだけにしたい場合は略称を入れる（例: `["ARS", "LIV"]`）。空なら全試合
-4. ターミナルでフォルダに移動して動作確認する
+1. Discord で Webhook URL を作り、GitHub の Secrets に登録する
    ```
-   cd ~/develop/epl-preview
-   python3 epl_preview.py --dry-run   # 送らずに内容だけ表示（画像は dry-run/ フォルダに保存）
-   python3 epl_preview.py --test      # 次の試合を今すぐ Discord に送る
+   gh secret set DISCORD_WEBHOOK_URL --repo moldiwaina/epl-preview
    ```
-5. 自動実行を登録する
+2. Google AI Studio で Gemini の API キーを作り、Secrets に登録する
    ```
-   bash install.sh
+   gh secret set GEMINI_API_KEY --repo moldiwaina/epl-preview
    ```
+3. Mac の事前翻訳を自動実行に登録する（`bash install.sh`。止めるときは `bash uninstall.sh`）
 
-止めるときは `bash uninstall.sh` を実行します。
+## 動作確認
+
+- クラウドからテスト送信: GitHub の Actions → notify → Run workflow（またはターミナルで下のコマンド）。
+  「Gemini で訳す」にチェックすると Mac の訳を使わずに試せます。送った画像は実行結果の images に3日間残ります
+  ```
+  gh workflow run notify.yml --repo moldiwaina/epl-preview -f test=true
+  ```
+- Mac で確認（`config.json` に Webhook URL を入れておく。`config.example.json` が見本）
+  ```
+  python3 epl_preview.py --dry-run       # 送らずに内容だけ表示（画像は dry-run/ フォルダに保存）
+  python3 epl_preview.py --test          # 次の試合を今すぐ Discord に送る
+  python3 epl_preview.py --pretranslate  # 見どころ記事の事前翻訳を今すぐ実行
+  ```
+- 対象チームを絞る `teams` は Mac の `config.json` だけの設定です（クラウドは全試合）。
 
 ## チーム略称
 
@@ -57,10 +78,10 @@ WOL ウルヴス など（昇格組は `--dry-run` の出力で確認できま�
   「システム設定 → 一般 → 言語と地域 → 翻訳言語」で英語と日本語をダウンロードしてください。
   どちらも機械による訳なので誤訳があります。人名や用語の訳を直したいときは `glossary.json` に書き足してください。
 
-- **Mac がスリープ中は動きません。** 起きた時点でキックオフ前なら通知されますが、
-  キックオフ後なら送りません。深夜の試合を確実に受け取りたいときは、
-  「システム設定 → バッテリー → オプション」で電源接続時にスリープしない設定にしてください。
+- GitHub の定期実行は混んでいると数分〜15分ほど遅れることがあります。キックオフを過ぎたら送りません。
+- 見どころ記事は試合の1〜2日前に公開されます。出かける前に Mac を開いておけば、その時点で出ている記事は端末内 AI で訳されます。
+  公開が後だった記事は Gemini で訳します。
 - スタメンの発表が遅れたときは「まだ発表されていません」と表示されます（追加の通知はありません）。
-- 実行記録は `epl_preview.log` に残ります。うまく動かないときはこれを見てください。
+- 送信の記録は GitHub の Actions の実行ログ、Mac の事前翻訳の記録は `epl_preview.log` に残ります。
 - python.org からインストールした Python で SSL エラーが出る場合は、
   `/Applications/Python 3.x/Install Certificates.command` を一度実行してください。
