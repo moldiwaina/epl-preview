@@ -12,6 +12,10 @@ on:
         description: "次の試合を今すぐテスト送信する"
         type: boolean
         default: true
+      gemini:
+        description: "Mac の訳を使わず Gemini で訳す（動作確認用）"
+        type: boolean
+        default: false
 
 permissions:
   contents: write  # 通知済みの記録（notified.json）を保存するため
@@ -27,6 +31,7 @@ jobs:
     env:
       DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      IGNORE_STORED_TRANSLATIONS: ${{ inputs.gemini && '1' || '' }}
     steps:
       - uses: actions/checkout@v4
 

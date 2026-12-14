@@ -512,6 +512,8 @@ def translate_texts(texts: list, context: str = "", fx: dict = None, use_gemini:
       3. Google Gemini API（環境変数 GEMINI_API_KEY があるときだけ）
     返り値 {"texts": [訳 or None, ...], "engines": [...使ったエンジン]}。1つも訳せなければ None"""
     stored = load_json(_translation_path(fx), {}).get("items", {}) if fx else {}
+    if os.environ.get("IGNORE_STORED_TRANSLATIONS"):  # Gemini の動作確認用
+        stored = {}
     out = [stored.get(t) for t in texts]  # {"ja", "engine"} or None
     missing = [t for t, o in zip(texts, out) if not o]
     if missing:
