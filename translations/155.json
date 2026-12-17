@@ -1,0 +1,34 @@
+{
+  "match": "Chelsea vs Aston Villa",
+  "kickoff": "2026-12-21T20:00:00Z",
+  "items": {
+    "Can Villa or Chelsea rise above Champions League rivals?": {
+      "ja": "ヴィラはチャンピオンズリーグのライバルを凌駕できるのか。チェルシーはチャンピオンズリーグのライバルを凌駕できるのか。",
+      "engine": "ai"
+    },
+    "Both Chelsea and Aston Villa appear to have turned a corner recently after patchy runs of form.": {
+      "ja": "チェルシーとアストン・ヴィラの両チームは、最近の不安定な調子から好転しているようだ。",
+      "engine": "ai"
+    },
+    "Xabi Alonso’s team have collected seven points from their last three matches, notably using the same centre-back and central midfield pairing - Josh Acheampong, Levi Colwill, Moises Caicedo and Romeo Lavia - in every game, suggesting the Chelsea manager is beginning to find a rhythm.": {
+      "ja": "シャビ・アロンソ率いるチームは、過去三試合で七勝点を獲得しており、特にジョシュ・アチェンプオン、リヴィ・コウイル、モイスエ・カシエド、ロメオ・ラビアという同じセンターバックとセンターミッドフィルダーの組み合わせをすべての試合で使用しており、チェルシー監督がリズムを見つけ始めていることを示しています。",
+      "engine": "ai"
+    },
+    "Villa's 6-0 win against Coventry, meanwhile, seemed to suggest they are clicking, too, with a consistent front four emerging: Nicolas Jackson up front, supported by Ibrahim Mbaye, John McGinn and Johan Manzambi, with Alysson waiting in the wings and also in excellent form.": {
+      "ja": "ヴィラの6-0の勝利はコヴェントリーに対してのもので、一貫した攻撃陣が整っていることを示唆しているようだ。ニコラス・ジャクソンが前線で活躍し、アイブ・ミベがサポートし、ジョン・マクギンとヨハン・マンザミーがサポートし、アルソンが控えにいるだけでなく、素晴らしい調子を維持している。",
+      "engine": "ai"
+    },
+    "The two sides face each other this weekend, with the winner arguably well-placed to push on over Christmas and rise above their rivals.": {
+      "ja": "チェルシーとアーセナルが今週末、対戦する。決勝ゴールを決めたチームは、クリスマスにかけて勢いを維持し、ライバルを凌駕する好ポジションに立つだろう。",
+      "engine": "ai"
+    },
+    "After this weekend, Chelsea face Coventry (15th) and Ipswich (18th), while Villa have a trickier Festive Fixtures run, ending against Bournemouth (11th) in Matchweek 19.": {
+      "ja": "この週末の後は、チェルシーがコヴェントリー（15位）とイプスウィッチ（18位）と対戦し、ヴィラはより難しいクリスマスシーズンの試合をこなす中で、第19節でボーンマス（11位）と対戦する。",
+      "engine": "ai"
+    },
+    "There is room for both clubs to excel, but if there is a winner this weekend, that club can anticipate a season-defining festive run.": {
+      "ja": "チェルシーとアストン・ヴィラの両クラブにとって、活躍するチャンスはあるが、もし週末に勝者が決まるなら、そのクラブはシーズンを決定づけるような祝祭的な勢いを期待できるだろう。",
+      "engine": "ai"
+    }
+  }
+}
