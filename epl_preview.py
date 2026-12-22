@@ -286,6 +286,16 @@ def season_h2h(fixtures: list, fx_target: dict, teams: dict) -> list:
     return lines
 
 
+# Discord は末尾の改行を消すので、見えない文字（ゼロ幅スペース）を置いて空行にする
+BLANK_LINE = "\n\u200b"
+TEAM_DIVIDER = "─" * 14
+
+
+def with_suffix(value: str, suffix: str) -> str:
+    """field の上限（1024字）を超えないように本文を詰めてから suffix を付ける"""
+    return truncate(value, 1024 - len(suffix)) + suffix
+
+
 def team_news(players: list, team_id: int) -> str:
     """負傷・出場停止などの選手リスト"""
     rows = []
@@ -738,9 +748,13 @@ def build_embed(fx: dict, fixtures: list, teams: dict, players: list,
             fields.append({"name": "⚠️ 累積警告リーチ（あと1枚で出場停止）",
                            "value": truncate("\n".join(risk_lines)), "inline": False})
 
-    for tid, t, icon in sides:
+    # チームの変わり目が分かるように、前後に空行、チームの間に区切り線を入れる
+    if fields:
+        fields[-1]["value"] = with_suffix(fields[-1]["value"], BLANK_LINE)
+    for i, (tid, t, icon) in enumerate(sides):
+        end = BLANK_LINE + (f"\n{TEAM_DIVIDER}" if i == 0 else "")
         fields.append({"name": f"🩹 チームニュース {icon} {t['short_name']}",
-                       "value": team_news(players, tid), "inline": False})
+                       "value": with_suffix(team_news(players, tid), end), "inline": False})
 
     if preview:
         fields.append({"name": f"🔑 見どころ（{preview['author']} / premierleague.com・英語）",
@@ -754,6 +768,8 @@ def build_embed(fx: dict, fixtures: list, teams: dict, players: list,
     )
     if article_url:
         desc += f"\n🔑 見どころ記事は2枚目の画像（[元の記事を読む]({article_url})）"
+    if image:  # 画像ありのときは説明文のすぐ下がチームニュースになる
+        desc += BLANK_LINE
     emb = {
         "title": title,
         "description": desc,
