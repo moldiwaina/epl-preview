@@ -1,6 +1,6 @@
 # プレミアリーグのマッチプレビューを Discord に送る（Mac が起きていなくても動くクラウド版）
-# 5分おきに起動し、キックオフ45分前を過ぎた試合があれば送る。
-# GitHub の定期実行は混んでいると数分〜15分ほど遅れることがある。
+# 起動したとき4時間以内に未通知の試合があれば、キックオフ45分前まで待ってから送る。
+# （5分おきの設定でも実際の起動は約40分おき、最長153分の空きがあり、待たないと通知が漏れるため）
 name: notify
 
 on:
@@ -21,43 +21,69 @@ permissions:
   contents: write  # 通知済みの記録（notified.json）を保存するため
 
 concurrency:
-  group: notify  # 同時に2つ動いて二重送信しないように
+  # 同時に2つ動いて二重送信しないように。テスト送信は待機中でもすぐ動くよう別にする
+  group: ${{ (github.event_name == 'workflow_dispatch' && inputs.test) && 'notify-test' || 'notify' }}
   cancel-in-progress: false
 
 jobs:
   notify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 350  # 上限は6時間
     env:
       DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       IGNORE_STORED_TRANSLATIONS: ${{ inputs.gemini && '1' || '' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main  # 順番待ちの間に更新された notified.json を読む（起動時点の版だと二重送信になる）
 
-      - name: 送る試合があるか
+      - name: 4時間以内に送る試合があるか
         id: due
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          if [ "${{ inputs.test }}" = "true" ]; then
             echo "due=yes" >> "$GITHUB_OUTPUT"
           else
             echo "due=$(python3 epl_preview.py --due | tail -1)" >> "$GITHUB_OUTPUT"
           fi
 
       - name: 日本語フォントを入れる（画像用）
-        if: steps.due.outputs.due == 'yes'
+        if: steps.due.outputs.due != 'no'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq fonts-noto-cjk fonts-noto-color-emoji > /dev/null
 
-      - name: 送信
-        if: steps.due.outputs.due == 'yes'
+      - name: テスト送信
+        if: inputs.test
+        run: python3 epl_preview.py --test
+
+      - name: 45分前まで待って送信
+        if: steps.due.outputs.due != 'no' && !inputs.test
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.test }}" = "true" ]; then
-            python3 epl_preview.py --test
-          else
-            python3 epl_preview.py
-          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          export WAIT_LIMIT=$(( $(date +%s) + 19200 ))  # 5時間20分より先の試合は次の起動に任せる
+          fails=0
+          while true; do
+            next=$(python3 epl_preview.py --wait | tail -1)
+            if [ "$next" = "no" ]; then break; fi
+            git pull -q --rebase || true  # 待っている間に Mac が送った訳を取り込む
+            if [ "$next" = "yes" ] && python3 epl_preview.py; then
+              fails=0
+            else
+              fails=$((fails + 1))
+            fi
+            git add notified.json
+            if ! git diff --cached --quiet; then
+              git commit -q -m "通知済みを記録"
+              for i in 1 2 3; do
+                if git pull -q --rebase && git push -q; then break; fi
+                sleep 5
+              done
+            fi
+            if [ "$fails" -ge 5 ]; then exit 1; fi
+            if [ "$fails" -gt 0 ]; then sleep 120; fi
+          done
 
       - name: テスト送信の画像を保存（確認用）
         if: github.event_name == 'workflow_dispatch'
@@ -67,17 +93,3 @@ jobs:
           path: dry-run/
           if-no-files-found: ignore
           retention-days: 3
-
-      - name: 通知済みの記録を保存
-        if: steps.due.outputs.due == 'yes'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add notified.json
-          if ! git diff --cached --quiet; then
-            git commit -m "通知済みを記録"
-            for i in 1 2 3; do
-              git pull --rebase && git push && break
-              sleep 5
-            done
-          fi

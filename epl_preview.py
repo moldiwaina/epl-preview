@@ -7,7 +7,7 @@
   - https://fantasy.premierleague.com/api/bootstrap-static/
 
 使い方:
-  python3 epl_preview.py            # 通常実行（launchd から5分おきに呼ばれる想定）
+  python3 epl_preview.py            # 通常実行（45分前を過ぎた未通知の試合を送る）
   python3 epl_preview.py --test     # 次の試合のプレビューを今すぐ Discord に送る（動作確認用）
   python3 epl_preview.py --dry-run  # Discord に送らず、送る内容を画面に表示するだけ
 
@@ -52,6 +52,8 @@ YELLOW_THRESHOLDS = [(19, 5), (32, 10), (38, 15)]
 POSITION_SHORT = {"Goalkeeper": "GK", "Defender": "DF", "Midfielder": "MF", "Forward": "FW"}
 
 JST = ZoneInfo("Asia/Tokyo")
+# GitHub の定期実行は約40分おき（最長153分の空きを確認）。4時間先まで見て、45分前まで待ってから送る
+LOOKAHEAD = timedelta(hours=4)
 WEEKDAYS_JA = ["月", "火", "水", "木", "金", "土", "日"]
 
 STATUS_JA = {
@@ -864,7 +866,9 @@ def main() -> int:
     ap.add_argument("--test", action="store_true", help="次の試合を今すぐ送信")
     ap.add_argument("--dry-run", action="store_true", help="送信せず内容を表示")
     ap.add_argument("--due", action="store_true",
-                    help="今送る試合があるかだけ調べて yes / no を表示（GitHub Actions 用）")
+                    help="4時間以内に未通知の試合があるかだけ調べて yes / no を表示（GitHub Actions 用）")
+    ap.add_argument("--wait", action="store_true",
+                    help="次の未通知の試合の45分前まで待って yes を表示。待つ試合がなければ no（GitHub Actions 用）")
     ap.add_argument("--pretranslate", action="store_true",
                     help="Mac 用: これからの試合の見どころ記事を端末内 AI で訳して GitHub に送る")
     args = ap.parse_args()
@@ -882,15 +886,22 @@ def main() -> int:
     minutes_before = int(os.environ.get("NOTIFY_MINUTES_BEFORE") or config.get("notify_minutes_before", 45))
     team_filter = config.get("teams", [])
 
-    if not args.dry_run and not args.due and not webhook.startswith("https://"):
+    if not args.dry_run and not args.due and not args.wait and not webhook.startswith("https://"):
         log("Discord の Webhook URL がありません（config.json か環境変数 DISCORD_WEBHOOK_URL）")
         return 1
 
-    try:
-        fixtures = http_get_json(FPL_FIXTURES)
-    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
-        log(f"試合日程の取得に失敗: {e}")
-        return 1
+    tries = 3 if (args.due or args.wait) else 1  # ここで失敗すると通知漏れになるので、少し粘る
+    for i in range(tries):
+        try:
+            fixtures = http_get_json(FPL_FIXTURES)
+            break
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
+            log(f"試合日程の取得に失敗: {e}")
+            if i == tries - 1:
+                if args.due or args.wait:
+                    print("error")
+                return 1
+            time.sleep(20)
 
     now = datetime.now(timezone.utc)
     state = load_json(STATE_PATH, {"notified": []})
@@ -923,14 +934,24 @@ def main() -> int:
             log("予定されている試合が見つかりません")
             return 0
     else:
+        if args.due or args.wait:
+            nxt = next((fx for fx in upcoming if fx["id"] not in notified
+                        and parse_kickoff(fx["kickoff_time"]) <= now + LOOKAHEAD), None)
+            if nxt and args.wait:
+                send_at = parse_kickoff(nxt["kickoff_time"]) - timedelta(minutes=minutes_before)
+                limit = float(os.environ.get("WAIT_LIMIT") or "inf")  # これより後まで待つなら次の起動に任せる
+                if send_at.timestamp() > limit:
+                    nxt = None
+                elif send_at > now:
+                    print(f"{send_at.astimezone(JST):%m/%d %H:%M} まで待ちます", file=sys.stderr, flush=True)
+                    time.sleep((send_at - now).total_seconds() + 5)
+            print("yes" if nxt else "no")
+            return 0
         window_end = now + timedelta(minutes=minutes_before)
         for fx in upcoming:
             ko = parse_kickoff(fx["kickoff_time"])
             if ko <= window_end and fx["id"] not in notified:
                 targets.append(fx)
-        if args.due:
-            print("yes" if targets else "no")
-            return 0
         if not targets:
             return 0  # 通知対象なし（いつものケース）
         try:
@@ -1010,6 +1031,8 @@ def main() -> int:
             post_discord(webhook, payload, files)
         except (urllib.error.URLError, RuntimeError, TimeoutError) as e:
             log(f"Discord への送信に失敗: {e}")
+            if not args.test:  # 先に送れた分は記録する（やり直したときの二重送信防止）
+                save_json(STATE_PATH, {"notified": sorted(notified)[-500:]})
             return 1
         for fx, _, fs in items:
             log(f"通知しました: {teams[fx['team_h']]['short_name']} vs {teams[fx['team_a']]['short_name']}"

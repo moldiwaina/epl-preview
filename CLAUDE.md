@@ -1,7 +1,7 @@
 # EPL マッチプレビュー Discord 通知
 
 プレミアリーグの試合のキックオフ45分前に、Discord Webhook でマッチプレビューを送る個人用ツール。
-送信は GitHub Actions（公開リポジトリ moldiwaina/epl-preview、`.github/workflows/notify.yml`、5分おき）。
+送信は GitHub Actions（公開リポジトリ moldiwaina/epl-preview、`.github/workflows/notify.yml`。起動したら4時間以内の試合の45分前まで待って送る）。
 Mac（Apple Silicon）は launchd で30分おきに `epl_preview.py --pretranslate` を実行し、見どころ記事を端末内 AI で前もって訳して
 `translations/{fixture id}.json` に保存・git push するだけ（Mac は送信しない＝二重送信防止）。
 
@@ -21,8 +21,8 @@ Mac（Apple Silicon）は launchd で30分おきに `epl_preview.py --pretransla
 - `config.json` — Mac 用。Webhook URL、通知タイミング（分）、対象チーム略称（空なら全試合）。.gitignore 済み（公開しない）。
   クラウドは環境変数 DISCORD_WEBHOOK_URL / GEMINI_API_KEY（GitHub Secrets）を使う。見本は `config.example.json`
 - `translations/` — Mac が訳した見どころ記事。{"match","kickoff","items":{英文:{"ja","engine"}}}。終わった試合の分は消す
-- `.github/workflows/notify.yml` — `--due` で送る試合があるか調べ、あれば日本語フォント（fonts-noto-cjk）を入れて送信、
-  notified.json を commit。手動実行（test / gemini）ではテスト送信し、画像を成果物 images に3日残す
+- `.github/workflows/notify.yml` — `--due` で4時間以内に未通知の試合があるか調べ、あれば日本語フォント（fonts-noto-cjk）を入れ、
+  `--wait`（45分前まで待つ）→ 送信 → notified.json を commit、を試合がなくなるまで繰り返す。失敗は2分おきに5回までやり直す。手動実行（test / gemini）ではテスト送信し、画像を成果物 images に3日残す
 - `install.sh` / `uninstall.sh` — launchd（~/Library/LaunchAgents/com.local.epl-preview.plist）の登録と解除。
   今は `--pretranslate` を30分おき。PATH に /opt/homebrew/bin を入れて gh の認証で git push できるようにしている
 - `notified.json` — 通知済みの fixture id（二重送信防止）。GitHub Actions が更新して commit する
@@ -52,7 +52,11 @@ PL 公式サイトの内部 API（非公開・キー不要、仕様が変わる�
 - 通知は45分前の1回だけ。スタメン発表（約60分前）の後に送るためで、発表が遅れたら「まだ発表されていません」のまま送る。スタメン発表時の追加通知は不要と決めた
 - 累積警告は PL の規定（19試合目までに5枚、32試合目までに10枚、最終節までに15枚で出場停止）であと1枚の選手を出す
 - 通知の文言は日本語、時刻は日本時間（Asia/Tokyo）で表示する
-- キックオフ後には送らない。GitHub の定期実行は数分〜15分遅れることがある
+- キックオフ後には送らない
+- GitHub の定期実行は cron が5分おきでも実際は約40分おき（2026-12-14〜22 の249回で中央値41分、最長153分）。
+  これで 12/20 23:00 の3試合が未通知になったため、ジョブが45分前まで待つ方式にした（2026-12-22。公開リポジトリなので無料）。
+  1ジョブは最長350分（GitHub の上限は6時間）。順番待ちのジョブが古い notified.json で二重送信しないよう、checkout は ref: main。
+  テスト送信は concurrency の group を分け、待機中でもすぐ動く
 - チームニュースは英語原文の下に日本語訳を付ける（英語学習用に原文は残す）。
   訳は FPL の定型文をパターン変換（translate_news、外部翻訳 API なし）。訳せない部分は英語のまま
 - 移籍・ローン放出の選手（status "u"）はチームニュースに載せない
