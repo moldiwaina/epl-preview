@@ -1,0 +1,30 @@
+{
+  "match": "Hull City vs Leeds",
+  "kickoff": "2026-12-29T19:30:00Z",
+  "items": {
+    "Will the congested run shake out Hull and Leeds?": {
+      "ja": "ハルの攻撃が集中すれば、ハルとリーズの試合に影響が出るだろうか。",
+      "engine": "ai"
+    },
+    "The two Yorkshire clubs, Hull (6th) and Leeds (7th), are the division’s two biggest overachievers so far this season.": {
+      "ja": "ハル（6位）とリーズ（7位）の2つのヨークシャークラブは、今シーズンのこの部門で最も大きな過剰達成者です。",
+      "engine": "ai"
+    },
+    "But as discussed above, with other, more established Premier League sides perhaps threatening to stabilise, the congested fixture list could be the moment teams defying expectations begin to lose momentum.": {
+      "ja": "しかし、プレミアリーグで実績のあるチームが安定していく可能性もあり、試合日程が過密になっている中で、期待を裏切るチームが勢いを失う瞬間になるかもしれない。",
+      "engine": "ai"
+    },
+    "Hull’s 2-0 win over Spurs was a sign they are here for the duration, but as legs tire over Christmas they could struggle against Man City (A) and Liverpool (H) before meeting Leeds.": {
+      "ja": "ハルの2-0の勝利は、彼らが長期戦を望んでいることを示唆しているが、クリスマスの間に体力が消耗すると、マンチェスター・シティ（アウェイ）とリヴァプール（ホーム）との試合で苦戦する可能性がある。そして、リーズとの試合を迎えることになる。",
+      "engine": "ai"
+    },
+    "Leeds have Fulham (H) and Aston Villa (A) before that match, followed by Everton (H) and Man City (H).": {
+      "ja": "リーズは、その試合の前にフラム（ホーム）とアストン・ヴィラ（アウェイ）と対戦した。その後、エヴァートン（ホーム）とマンチェスター・シティ（ホーム）と戦った。",
+      "engine": "ai"
+    },
+    "Theirs appears the easier run, although it would be foolish to write off Hull, given their consistency this season.": {
+      "ja": "彼らのほうが楽な展開になりそうだが、このシーズン、ハルの安定ぶりを考えると、彼らを軽視するのは愚かなことだろう。",
+      "engine": "ai"
+    }
+  }
+}
